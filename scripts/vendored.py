@@ -6,7 +6,7 @@ the module docstring (which says where the copy came from) and, for
 schedule/metrics.py, one import path. So files are compared by fingerprint:
 a SHA-256 of the parsed syntax tree with the module docstring removed and
 the listed import rewrites applied. Formatting and comments don't change the
-fingerprint; any change to what the code does does.
+fingerprint; any change to the code itself, function docstrings included, does.
 
 Usage:
     python scripts/vendored.py check

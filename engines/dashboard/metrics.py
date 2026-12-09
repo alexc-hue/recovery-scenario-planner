@@ -55,7 +55,12 @@ def add_performance_indices(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def project_summary(df: pd.DataFrame, bac: float) -> dict:
-    """Headline EVM figures as of the latest period with actuals."""
+    """Headline EVM figures as of the latest period with actuals.
+
+    EAC is BAC / CPI, the standard CPI-based estimate: it assumes the cost
+    efficiency to date holds for the remaining work. TCPI is measured against
+    BAC, not against the EAC.
+    """
     actuals = actuals_only(df)
     if actuals.empty:
         raise ValueError("No period has both earned_value_cum and actual_cost_cum populated yet")
@@ -96,6 +101,12 @@ def project_summary(df: pd.DataFrame, bac: float) -> dict:
 
 
 def load_milestones(path: str) -> pd.DataFrame:
+    """Milestones with slip in days and a status: On Track (no slip), At Risk
+    (1 to 14 days late), Delayed (more than 14 days) or Date Missing.
+
+    The 14-day cut-off is the author's assumption; set it to the tolerance
+    your programme uses.
+    """
     df = pd.read_csv(path, parse_dates=["planned_date", "current_date"])
     df["slip_days"] = (df["current_date"] - df["planned_date"]).dt.days
 
@@ -155,7 +166,7 @@ def forecast_completion_date(spi: float | None, project_start: str, planned_fini
     count it from project_start.
 
     Returns None (not yet forecastable) if SPI is missing, NaN, zero, or
-    negative -- a zero or negative SPI has no meaningful "stretch factor"
+    negative. A zero or negative SPI has no meaningful "stretch factor"
     and would otherwise forecast a finish date before project_start, rather
     than raising ZeroDivisionError.
     """

@@ -1,6 +1,6 @@
 """Canned, parametric recovery interventions for the Thornmere programme.
 
-Three named, stated adjustments to the vendored CPM engine's inputs, each
+Three named adjustments to the vendored CPM engine's inputs, each
 re-run through the exact same unmodified engine (see engines/schedule/cpm.py).
 None of this is a simulation or a machine-learned forecast: every
 intervention is a short rule a project controls function could say out loud
@@ -8,10 +8,10 @@ in a status meeting, then a rerun of the same forward/backward-pass CPM the
 rest of the toolkit already uses.
 
   1. add_resources  - crash the critical path (expensive, blunt)
-  2. fast_track      - re-sequence a stated sequential pair to run in
+  2. fast_track      - re-sequence a chosen sequential pair to run in
                         parallel (the lever actually used in the real
                         recovery this repo is modeled on)
-  3. do_nothing       - accept the delay and re-baseline; the honest
+  3. do_nothing       - accept the delay and re-baseline; the
                         do-nothing comparison point
 
 See recommend.py for how these three get ranked against a given programme
@@ -27,6 +27,9 @@ import pandas as pd
 from engines.schedule import cpm as cpm_engine
 from engines.schedule import metrics as sched
 
+# The percentages and dollar figures below are the author's assumptions for the
+# sample programme; replace them with your own estimates.
+
 # ---- Add resources (crash the critical path) ---------------------------
 # Deliberately the more expensive, less clever lever. This is NOT what was
 # actually done in the real recovery this repo is modeled on, that was a
@@ -34,7 +37,7 @@ from engines.schedule import metrics as sched
 # recommendation engine has a costly-but-schedule-logic-preserving option to
 # weigh against the cheaper re-sequencing move.
 CRASH_PCT = 0.30            # cut this share off the REMAINING duration of not-yet-complete critical activities
-CRASH_COST_PER_DAY = 5000   # $ per day of schedule recovered, stated and flat, no learning curve modeled
+CRASH_COST_PER_DAY = 5000   # $ per day of schedule recovered; flat, no learning curve modeled
 
 # ---- Re-sequence / fast-track -------------------------------------------
 # "Sequential phases are a scheduling assumption, not a physical law": CM1
@@ -62,7 +65,7 @@ class ScenarioResult:
     slip_days: int          # forecast finish vs. the original baseline
     days_recovered: int     # forecast finish pulled back vs. the do-nothing forecast
     cost_impact: float      # incremental $ to apply this intervention (0 if none)
-    risk_exposure: float    # portfolio exposure after this intervention's stated effect, if any
+    risk_exposure: float    # portfolio exposure after this intervention's effect, if any
     rationale: str          # one sentence, printed alongside the fit score
 
 
@@ -78,7 +81,7 @@ def do_nothing(
     project_start: str,
     portfolio_exposure: float,
 ) -> ScenarioResult:
-    """Accept the delay and re-baseline: no schedule change, the honest comparison point."""
+    """Accept the delay and re-baseline: no schedule change, the comparison point."""
     current = _current_cpm(activities, project_start)
     comparison = sched.compare_schedules(activities, baseline_result, current)
     slip = (current.project_finish - baseline_result.project_finish).days
@@ -166,7 +169,7 @@ def fast_track(
     risk_snapshots: pd.DataFrame,
     portfolio_exposure: float,
 ) -> ScenarioResult:
-    """Re-sequence a stated sequential pair to run in parallel. No predecessor is deleted from
+    """Re-sequence a chosen sequential pair to run in parallel. No predecessor is deleted from
     the activities gating the pair, only the pair's own internal ordering is re-timed."""
     resequenced = activities.copy()
     original_pred_map = dict(zip(resequenced["activity_id"], resequenced["predecessors"]))

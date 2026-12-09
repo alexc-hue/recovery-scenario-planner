@@ -1,10 +1,11 @@
 """Size test for recovery-scenario-planner: run by hand, not part of CI or the test suite.
 
-Builds the sample programme plus generated activities up to the given total, and a generated risk register a third that size at each size, runs `planner.py` end to end on it in a fresh
-Python process, and prints the wall time and peak memory. Everything runs in
-a temporary copy of the repo, so assets/ and data/ here are never touched.
-Inputs are generated with fixed seeds: the same size always gives the same
-files.
+At each size, pads the sample programme with generated activities up to that
+total and its risk snapshots up to a third as many risks, then runs
+`planner.py` end to end on them in a fresh Python process and prints the wall
+time and peak memory. Everything runs in a temporary copy of the repo, so
+assets/ and data/ here are never touched. Inputs are generated with fixed
+seeds: the same size always gives the same files.
 
     python benchmarks/size_test.py
     python benchmarks/size_test.py --sizes 100 1000

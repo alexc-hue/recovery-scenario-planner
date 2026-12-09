@@ -4,6 +4,21 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version numbers
 follow [Semantic Versioning](https://semver.org/).
 
+## [1.2.4] - 2026-12-10
+
+Documentation release: comments and docstrings only. The code's behaviour and every output are
+unchanged.
+
+### Changed
+
+- `recommend.py` and `interventions.py` say plainly that the weights, thresholds, percentages and
+  costs are assumptions.
+- Re-vendored the engines from project-controls-dashboard 1.2.3, risk-trend-tracker 1.2.2 and
+  schedule-health-analyzer 1.2.3 (docstrings and comments only).
+- `apply_chrome()`'s docstring no longer says it sets gridlines, and the `chart_style.py` header no
+  longer gives an out-of-date repo count. The chart core test pins the new fingerprint.
+- Tidied comments, docstrings and the benchmark description.
+
 ## [1.2.3] - 2026-11-27
 
 Maintenance release. No number changed; only the name of the fictional sample programme.
@@ -97,6 +112,7 @@ Checks and tests only. The tool's output is unchanged.
 
 First tagged release, marking the state of the repo before this changelog started. Models three recovery options (add resources, fast-track, accept the delay) with the vendored CPM engine and ranks them against schedule, cost and risk with a stated decision-rule table. Includes the fixes from code review, a pytest suite and CI.
 
+[1.2.4]: https://github.com/alexc-hue/recovery-scenario-planner/compare/v1.2.3...v1.2.4
 [1.2.3]: https://github.com/alexc-hue/recovery-scenario-planner/compare/v1.2.2...v1.2.3
 [1.2.2]: https://github.com/alexc-hue/recovery-scenario-planner/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/alexc-hue/recovery-scenario-planner/compare/v1.2.0...v1.2.1

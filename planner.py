@@ -37,7 +37,7 @@ from src import interventions, recommend
 DATA_DIR = os.path.join(os.path.dirname(__file__), "data")
 ASSETS_DIR = os.path.join(os.path.dirname(__file__), "assets")
 
-# Edit these to match your own recovery decision -- see README ("point this
+# Edit these to match your own recovery decision: see README ("point this
 # at your own data"). They aren't read from the CSVs: BAC/PROJECT_START/
 # STATUS_DATE are this fictional programme's assumptions, and swapping in
 # your own CSVs without also updating these will compute a real recovery
@@ -51,7 +51,7 @@ STATUS_DATE = "2026-08-01"
 # Chart generation is best-effort, but only for genuinely environmental
 # failure modes: an unwritable assets dir (OSError) or a matplotlib backend/
 # rendering failure (RuntimeError). KeyError/TypeError/ValueError are
-# deliberately NOT caught here -- those are exactly the exceptions a real
+# deliberately NOT caught here: those are exactly the exceptions a real
 # coding bug (a typo'd attribute, a wrong type passed in) would raise, and
 # swallowing them into a one-line "chart generation skipped" message would
 # hide the bug instead of surfacing it.
@@ -80,10 +80,8 @@ def build_scenarios(activities, snapshots, portfolio_exposure):
         activities=activities, baseline_result=baseline_result, project_start=PROJECT_START,
         portfolio_exposure=portfolio_exposure,
     )
-    # Keyword args here on purpose: add_resources and fast_track both take
-    # portfolio_exposure and a schedule/risk dataframe as their last two
-    # parameters, but in opposite order from each other, which is a real
-    # footgun for a positional call -- see each function's own signature.
+    # Keyword args on purpose: add_resources and fast_track both end with
+    # portfolio_exposure and a schedule or risk dataframe, in opposite order.
     add_resources = interventions.add_resources(
         activities=activities, baseline_result=baseline_result, project_start=PROJECT_START,
         current_before_finish=do_nothing.forecast_finish, portfolio_exposure=portfolio_exposure,
@@ -134,7 +132,7 @@ def chart_comparison(scenarios) -> str | None:
         # add_resources, fast_track) by design. Assert that invariant with a
         # clear message instead of cycling colors, which would silently
         # assign two different scenarios the same color and misrepresent
-        # the chart -- a bad failure mode for a tool whose whole point is
+        # the chart, a bad failure mode for a tool whose whole point is
         # accurate reporting.
         assert len(scenarios) <= 3, (
             f"chart_comparison has only 3 palette colors but got {len(scenarios)} scenarios; "

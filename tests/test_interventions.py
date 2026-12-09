@@ -45,7 +45,7 @@ def test_add_resources_crashes_critical_activity():
 def test_add_resources_clamps_negative_applied_cut():
     """A fractional current_duration_days close to its own crash floor can make
     round(current_duration_days - cut) land ABOVE current_duration_days (the
-    "nothing left to cut" case) -- applied_cut must clamp to zero, not go
+    "nothing left to cut" case), so applied_cut must clamp to zero, not go
     negative and corrupt the aggregated cost."""
     activities = pd.DataFrame({
         "activity_id": ["A1"],
@@ -71,7 +71,7 @@ def test_add_resources_clamps_negative_applied_cut():
     )
 
     # round(4.6 - 0.069) = round(4.531) = 5, which is ABOVE current_duration_days
-    # (4.6) -- without the clamp this activity would contribute a negative
+    # (4.6). Without the clamp this activity would contribute a negative
     # "days cut" to the total. Since 1.2.2 the crash also never lengthens the
     # activity, so it stays at 4.6 (it used to become 5).
     assert result.activities.loc[0, "current_duration_days"] == pytest.approx(4.6)
@@ -118,7 +118,7 @@ def test_fast_track_resequences_pair_and_uplifts_sensitive_risk_exposure():
     assert result.days_recovered == 3
     assert result.cost_impact == pytest.approx(FAST_TRACK_COORDINATION_COST)
 
-    # Only R03/R06 (the stated sensitive risks) get the uplift; R99 does not.
+    # Only R03/R06 (the listed sensitive risks) get the uplift; R99 does not.
     assert result.risk_exposure == pytest.approx(50.0 + (10 + 6) * 0.25)
 
 

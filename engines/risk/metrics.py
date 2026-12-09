@@ -44,8 +44,8 @@ def _delta_trend(delta: float) -> str:
 def per_risk_trajectory(snapshots: pd.DataFrame, latest_snapshot: pd.Timestamp) -> pd.DataFrame:
     """First vs. last recorded exposure per risk, classified as a trend."""
     has_status = "status" in snapshots.columns and snapshots["status"].notna().any()
-    # One sort and two drop_duplicates replace a Python loop over every risk's
-    # group; the rows and their order are the same as grouping by risk_id.
+    # One sort and two drop_duplicates give each risk's first and last row, in
+    # the same order as grouping by risk_id.
     ordered = snapshots[snapshots["risk_id"].notna()].sort_values(["risk_id", "snapshot_date"], kind="stable")
     firsts = ordered.drop_duplicates("risk_id", keep="first")
     lasts = ordered.drop_duplicates("risk_id", keep="last")
@@ -60,7 +60,7 @@ def per_risk_trajectory(snapshots: pd.DataFrame, latest_snapshot: pd.Timestamp) 
         last_status = str(status).strip().lower() if has_status and pd.notna(status) else ""
 
         if last_status in CLOSED_STATUSES:
-            # The register's own status field says this risk is done -- trust it
+            # The register's own status field says this risk is done, so trust it
             # regardless of whether it's still being reported in later snapshots.
             trend = "Closed/Resolved"
         elif missing_from_latest:
@@ -69,7 +69,7 @@ def per_risk_trajectory(snapshots: pd.DataFrame, latest_snapshot: pd.Timestamp) 
                 # dropping out of the latest snapshot is unconfirmed, not closed.
                 trend = "Dropped (Unconfirmed)"
             else:
-                # No status data at all: fall back to the old absence-based inference.
+                # No status data at all: infer closure from absence.
                 trend = "Closed/Resolved"
         else:
             trend = _delta_trend(delta)
@@ -90,7 +90,7 @@ def per_risk_trajectory(snapshots: pd.DataFrame, latest_snapshot: pd.Timestamp) 
 def mitigation_effectiveness(snapshots: pd.DataFrame) -> pd.DataFrame:
     """For risks with a mitigation due date, compare avg exposure before vs after it."""
     by_risk = snapshots.groupby("risk_id", sort=True)
-    # Use the most recently recorded due date, not the earliest -- a later
+    # Use the most recently recorded due date, not the earliest: a later
     # reschedule of the mitigation deadline should not be silently ignored.
     # (GroupBy.last skips missing values, so this is the last recorded one.)
     due = by_risk["mitigation_due_date"].last().dropna()
@@ -143,7 +143,7 @@ class _CohortExposure(NamedTuple):
 
 
 def _shared_cohort_exposure(snapshots: pd.DataFrame) -> _CohortExposure:
-    """Total exposure at the first and last snapshot dates -- both the raw
+    """Total exposure at the first and last snapshot dates: both the raw
     (all risks present at that date) and the churn-controlled (risks present
     at BOTH dates) versions, plus the percent change for each.
 
@@ -176,6 +176,17 @@ def _shared_cohort_exposure(snapshots: pd.DataFrame) -> _CohortExposure:
 
 
 def risk_trajectory_score(effectiveness: pd.DataFrame, snapshots: pd.DataFrame) -> dict:
+    """Score the register's direction from 0 to 100, in two halves of 50.
+
+    Exposure trend: 50, less 1.5 points for each percent that exposure on the
+    risks present in both the first and last snapshots has risen (floor 0; flat
+    or falling exposure keeps all 50). Mitigation effectiveness: 50 times the
+    share of assessable mitigations judged Effective, or a neutral 25 when none
+    can be assessed.
+
+    The equal split, the 1.5 multiplier and the neutral 25 are the author's
+    assumptions, not a published standard.
+    """
     cohort = _shared_cohort_exposure(snapshots)
     trend_score = max(0.0, 50.0 - max(0.0, cohort.shared_pct_change) * 1.5)
 

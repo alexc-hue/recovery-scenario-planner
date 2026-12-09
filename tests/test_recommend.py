@@ -1,4 +1,4 @@
-"""Tests for src/recommend.py: the stated 0-100 fit score (_cost_ceiling,
+"""Tests for src/recommend.py: the 0-100 fit score (_cost_ceiling,
 score_scenario). Small hand-built ScenarioResult instances, not the repo's
 sample data.
 """

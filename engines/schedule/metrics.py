@@ -10,8 +10,9 @@ import pandas as pd
 
 from engines.schedule import cpm
 
+# Both thresholds are the author's assumptions, not a published standard.
 NEAR_CRITICAL_DAYS = 5    # current float at or below this counts as near-critical
-EROSION_THRESHOLD_DAYS = 10  # float lost beyond this counts as "eroded"
+EROSION_THRESHOLD_DAYS = 10  # float lost at or beyond this counts as "eroded"
 
 
 def load_activities(path: str) -> pd.DataFrame:
@@ -59,6 +60,17 @@ def compare_schedules(activities: pd.DataFrame, baseline: cpm.CpmResult, current
 
 
 def schedule_health_score(comparison: pd.DataFrame, baseline_finish: pd.Timestamp, current_finish: pd.Timestamp) -> dict:
+    """Score schedule health from 0 to 100 as the sum of three components.
+
+    Slip (0 to 50): 50, less 1.5 points per calendar day the current finish is
+    later than baseline. Float erosion (0 to 25): 25 times the share of
+    activities that have not lost EROSION_THRESHOLD_DAYS or more of float.
+    Critical concentration (0 to 25): 25 times the share of activities that are
+    neither critical nor near-critical.
+
+    The 50/25/25 weighting and the 1.5 points per day are the author's
+    assumptions, not a published standard.
+    """
     slip_days = (current_finish - baseline_finish).days
     schedule_score = min(50.0, max(0.0, 50.0 - slip_days * 1.5))
 

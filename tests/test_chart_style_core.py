@@ -1,16 +1,15 @@
-"""The shared chart core has to stay identical across all six toolkit repos.
+"""The shared chart core has to stay identical across the toolkit repos.
 
 chart_style.py says CHART_BG, INK, GRID, SERIES_1 and apply_chrome() are the
 same in every github.com/alexc-hue project-controls repo, with
 project-controls-dashboard as the canonical copy. Each repo carries its own
-file, so nothing enforced that until now: one repo was in fact missing
-SERIES_1. This test pins the canonical values and a fingerprint of
-apply_chrome(), and the same test runs in all six repos.
+file, so this test pins the canonical values and a fingerprint of
+apply_chrome(), and the same test runs in every toolkit repo.
 
 apply_chrome() is compared by its parsed syntax tree, so formatting and
-comments don't matter but any change to what it does does. If the canonical
-version changes on purpose, update APPLY_CHROME_FINGERPRINT here and in the
-other five repos in the same pass.
+comments don't matter, but any change to its code or docstring does. If the
+canonical version changes on purpose, update APPLY_CHROME_FINGERPRINT here and
+in the other toolkit repos in the same pass.
 """
 
 from __future__ import annotations
@@ -27,7 +26,7 @@ CANONICAL_CORE = {
     "GRID": "#e1e0d9",
     "SERIES_1": "#2a78d6",
 }
-APPLY_CHROME_FINGERPRINT = "a5fe2b4a197df22f7072379972891d283b54e7b2c9b27204c3ab0f757ac76df8"
+APPLY_CHROME_FINGERPRINT = "da1e1c4771e1540eccc5f65ea708b5ff005490fbe93673448335e5c8237160db"
 
 
 def _canonical(node) -> str:

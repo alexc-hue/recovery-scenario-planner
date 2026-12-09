@@ -63,6 +63,16 @@ def _topological_order(activities: pd.DataFrame) -> list[str]:
 
 
 def run_cpm(activities: pd.DataFrame, duration_col: str, start_date: pd.Timestamp) -> CpmResult:
+    """Forward and backward pass over the network, using duration_col in days.
+
+    Links are finish-to-start with no lag, and an activity with no predecessors
+    starts on start_date. Finish is start + duration (rounded to whole days),
+    so a successor starts on the date its predecessor finishes. Total float is
+    late start minus early start; 0 or less is critical.
+
+    Raises ValueError for an empty activity list, an unknown predecessor id, a
+    cycle, or a missing or negative duration.
+    """
     if activities.empty:
         raise ValueError("No activities found in activities.csv")
 

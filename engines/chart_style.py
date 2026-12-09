@@ -1,15 +1,11 @@
 """Standardized chart color system and chrome (categorical series).
 
-CHART_BG/INK/GRID/SERIES_1 and apply_chrome() stay byte-for-byte identical
-across all six github.com/alexc-hue project-controls repos (schedule-health-
-analyzer, project-controls-dashboard, change-control-register,
-risk-trend-tracker, project-controls-reporting-engine,
-recovery-scenario-planner); each repo adds only the extra constants its own
-charts use (SERIES_2/3, STATUS_*, BASELINE), so files diverge beyond that
-shared core by design. Each repo carries its own copy so it stays
-independently cloneable and runnable on its own. project-controls-dashboard
-is the canonical source for the shared core -- update it there first, then
-re-sync the rest.
+CHART_BG/INK/GRID/SERIES_1 and apply_chrome() stay identical across every
+github.com/alexc-hue project-controls repo; each repo adds only the extra
+constants its own output uses, so files diverge beyond that shared core by
+design. Each repo carries its own copy so it stays independently cloneable and
+runnable on its own. project-controls-dashboard is the canonical source for the shared
+core: update it there first, then re-sync the rest.
 """
 
 from __future__ import annotations
@@ -23,7 +19,7 @@ SERIES_3 = "#1baf7a"
 
 
 def apply_chrome(fig, axes) -> None:
-    """Apply the standardized chart chrome (background, ink, gridlines) to a figure."""
+    """Apply the standardized chart chrome (background and ink colors) to a figure."""
     fig.patch.set_facecolor(CHART_BG)
     if hasattr(axes, "flatten"):
         axes = axes.flatten().tolist()

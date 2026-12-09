@@ -1,21 +1,20 @@
-"""Stated decision-rule table: rank the three canned interventions against a
-given programme status (SPI/CPI, critical-path delay, top risk exposure).
+"""Decision-rule table: rank the three canned interventions against a given
+programme status (SPI/CPI, critical-path delay, top risk exposure).
 
 Not a model, not ML. Every scenario gets a 0-100 fit score built from three
-named, capped components, each explainable in one sentence, the same
-"a score a sponsor can't have explained back to them in one sentence isn't
-useful" standard schedule-health-analyzer's Schedule Health Score and
-risk-trend-tracker's Risk Trajectory Score already hold themselves to:
+named, capped components:
 
   - Recovery   (0-40): how much of the delay this option actually buys back.
-  - Cost       (0-30): how much of a stated, CPI-linked spending ceiling it uses.
-  - Risk       (0-30): how much headroom is left against a stated risk-tolerance band.
+  - Cost       (0-30): how much of a CPI-linked spending ceiling it uses.
+  - Risk       (0-30): how much headroom is left inside a risk-tolerance band.
 
-One additional stated rule sits on top: accepting the delay when SPI is
-already below the common EVM "amber" threshold (0.90) gets a flat penalty,
-since passively stacking more slip onto a programme already flagged at risk
-is a judgment call a rule table should surface, not something a sponsor
-should default into by omission.
+One further rule sits on top: accepting the delay when SPI is already below
+0.90 gets a flat penalty, so that taking on more slip in a programme already at
+risk is surfaced rather than chosen by default.
+
+The weights, spend ceilings, risk tolerance, SPI floor and penalty are the
+author's assumptions, not a published standard. Set them to your sponsor's own
+tolerances.
 """
 
 from __future__ import annotations
@@ -23,14 +22,14 @@ from __future__ import annotations
 from src.interventions import ScenarioResult
 
 RISK_TOLERANCE_PCT = 0.30       # exposure can rise up to this share before the risk component hits zero
-SPI_FLOOR = 0.90                # the common EVM "amber" threshold: SPI below this counts as already at risk
+SPI_FLOOR = 0.90                # SPI below this counts as already at risk
 DO_NOTHING_SPI_PENALTY = 15.0   # flat penalty applied to accepting the delay when SPI is below the floor
 
 
 def _cost_ceiling(cpi: float) -> float:
     """How much a sponsor at this cost performance would plausibly tolerate spending on recovery.
 
-    A stated, banded rule: the worse CPI already is, the less appetite there
+    A banded rule: the worse CPI already is, the less appetite there
     is to spend more money buying back schedule.
     """
     if cpi >= 0.95:
