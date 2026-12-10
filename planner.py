@@ -105,7 +105,7 @@ def print_comparison(baseline_result, scenarios, summary) -> None:
     print(f"Baseline finish:  {baseline_result.project_finish.date()}")
     print(
         f"Cost performance to date: SPI {summary['spi']:.2f}  CPI {summary['cpi']:.2f}  "
-        f"EAC {money(summary['eac'])}  VAC {money(summary['vac'])}"
+        f"EAC (original scope) {money(summary['eac'])}  VAC {money(summary['vac'])}"
     )
     print()
     print(f"{'Option':42}{'Finish':13}{'Days recov.':13}{'Cost impact':14}{'Revised EAC':14}{'Risk exposure':>13}")

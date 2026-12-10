@@ -23,7 +23,7 @@ jobs:
         run: pip install -r requirements-dev.txt
 
       - name: Run tests
-        run: pytest --cov=src --cov=engines --cov-report=xml
+        run: pytest --cov=src --cov=planner --cov-report=xml
 
       - name: Upload coverage to Codecov
         if: matrix.python-version == '3.11'

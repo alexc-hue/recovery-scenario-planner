@@ -4,6 +4,19 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version numbers
 follow [Semantic Versioning](https://semver.org/).
 
+## [1.2.6] - 2026-12-10
+
+Wording and CI release. No number, score or ranking changed.
+
+### Changed
+
+- The cost line in the console report and README now reads "EAC (original scope)", matching
+  project-controls-reporting-engine 1.2.6.
+- Limitations now says the do-nothing option is costed at $0, with no time-related cost of finishing
+  late, and that crashing is modeled with no added risk exposure.
+- CI coverage now measures this repo's own code (`src/` and `planner.py`) instead of `src/` plus the
+  vendored engines, which are tested in their source repos. The README says why.
+
 ## [1.2.5] - 2026-12-10
 
 Documentation release: README wording only. No code or output changed.
@@ -123,6 +136,7 @@ Checks and tests only. The tool's output is unchanged.
 
 First tagged release, marking the state of the repo before this changelog started. Models three recovery options (add resources, fast-track, accept the delay) with the vendored CPM engine and ranks them against schedule, cost and risk with a stated decision-rule table. Includes the fixes from code review, a pytest suite and CI.
 
+[1.2.6]: https://github.com/alexc-hue/recovery-scenario-planner/compare/v1.2.5...v1.2.6
 [1.2.5]: https://github.com/alexc-hue/recovery-scenario-planner/compare/v1.2.4...v1.2.5
 [1.2.4]: https://github.com/alexc-hue/recovery-scenario-planner/compare/v1.2.3...v1.2.4
 [1.2.3]: https://github.com/alexc-hue/recovery-scenario-planner/compare/v1.2.2...v1.2.3

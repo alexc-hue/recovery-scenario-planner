@@ -87,6 +87,11 @@ Each copy is listed in `engines/VENDORED.json` with the source commit it came
 from. The tests check that no copy has been edited here, and a separate CI job
 (on every push and weekly) checks that no source has moved on since.
 
+Test coverage (the Codecov badge) is measured on this repo's own code,
+`src/` and `planner.py`. The vendored engines are covered by the tests in
+their source repos. Here, the tests check that each copy is unedited and
+the sync job checks that it is current.
+
 ## Result
 
 ```
@@ -96,7 +101,7 @@ Thornmere LNG Compressor Station Retrofit, as of 2026-08-01
 ====================================================================
 
 Baseline finish:  2026-08-03
-Cost performance to date: SPI 0.85  CPI 0.91  EAC $2,637,363  VAC -$237,363
+Cost performance to date: SPI 0.85  CPI 0.91  EAC (original scope) $2,637,363  VAC -$237,363
 
 Option                                    Finish       Days recov.  Cost impact   Revised EAC   Risk exposure
 ------------------------------------------------------------------------------------------------------------
@@ -151,6 +156,12 @@ side by side for all three options.
   not derived from the risk register or a cost model. A real recovery
   decision would need those numbers from the PMO and commercial function,
   not a flat assumption.
+- The do-nothing option is costed at $0. A real comparison would add the
+  time-related cost of finishing late (site overheads for the extra days,
+  plus delay damages if the contract carries them), which also counts in
+  crashing's favour for every day it buys back. Crashing is also modeled
+  with zero added risk exposure, although extra crews and shifts on a site
+  carry coordination and safety risk of their own.
 - The fit score's three components and the SPI penalty rule are one
   reasonable, explainable weighting, not the only defensible one. Change
   the ceilings or the risk tolerance band and a different option can win;
