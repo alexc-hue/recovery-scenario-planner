@@ -77,8 +77,8 @@ vendored unchanged, same pattern project-controls-reporting-engine already
 uses. No new CPM, EVM, or risk-scoring logic exists anywhere in this repo.
 The only new code is `src/interventions.py` (the three canned scenarios),
 `src/recommend.py` (the decision-rule table), `planner.py`
-(orchestration), and a small chart-style/formatting layer shared with the
-other five repos. The sample data is the same fictional Thornmere LNG
+(orchestration), and a small chart-style/formatting layer also used elsewhere
+in the toolkit. The sample data is the same fictional Thornmere LNG
 Compressor Station Retrofit programme project-controls-reporting-engine
 already uses, reused unchanged so both repos describe the same story from
 different angles.
@@ -172,7 +172,7 @@ side by side for all three options.
 ## What I learned
 
 The interesting design problem wasn't the math, all of it already existed
-in the other four repos, it was making the fast-track intervention honest
+in three of the other repos, it was making the fast-track intervention honest
 without touching the vendored CPM engine at all. The clean way to do that
 turned out to be re-timing the predecessor graph itself (one pair's
 finish-to-start link becomes a shared-start link) and letting the same
