@@ -49,7 +49,7 @@ def test_crash_cost_is_billed_on_the_cut_actually_applied():
     })
     baseline = cpm_engine.run_cpm(activities, "baseline_duration_days", pd.Timestamp(START))
     result = add_resources(
-        activities=activities, baseline_result=baseline, project_start=START,
+        activities=activities, baseline_result=baseline, project_start=START, status_date=START,
         current_before_finish=baseline.project_finish, portfolio_exposure=10.0,
         current_before_comparison=pd.DataFrame({"activity_id": ["A1"], "is_critical": [True]}),
     )
@@ -74,7 +74,7 @@ def test_chained_fast_track_pairs_read_the_original_predecessors(monkeypatch):
         "snapshot_date": pd.to_datetime(["2026-01-01"]), "risk_id": ["R01"], "exposure": [5],
     })
     result = fast_track(
-        activities=activities, baseline_result=baseline, project_start=START,
+        activities=activities, baseline_result=baseline, project_start=START, status_date=START,
         current_before_finish=baseline.project_finish, risk_snapshots=snapshots,
         portfolio_exposure=5.0,
     )

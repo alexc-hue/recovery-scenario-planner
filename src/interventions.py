@@ -14,6 +14,9 @@ rest of the toolkit already uses.
   3. do_nothing       - accept the delay and re-baseline; the
                         do-nothing comparison point
 
+All three are scheduled from the status date: work that hasn't started can't
+start before it, whatever the network logic alone would allow.
+
 See recommend.py for how these three get ranked against a given programme
 status, and planner.py for how they're run end to end.
 """
@@ -24,6 +27,7 @@ from dataclasses import dataclass
 
 import pandas as pd
 
+from engines.risk import metrics as risk_metrics
 from engines.schedule import cpm as cpm_engine
 from engines.schedule import metrics as sched
 
@@ -31,11 +35,8 @@ from engines.schedule import metrics as sched
 # sample programme; replace them with your own estimates.
 
 # ---- Add resources (crash the critical path) ---------------------------
-# Deliberately the more expensive, less clever lever. This is NOT what was
-# actually done in the real recovery this repo is modeled on, that was a
-# re-sequencing move (see fast_track below). It's modeled here so the
-# recommendation engine has a costly-but-schedule-logic-preserving option to
-# weigh against the cheaper re-sequencing move.
+# The option that keeps the schedule logic and pays for speed instead, to weigh
+# against re-sequencing.
 CRASH_PCT = 0.30            # cut this share off the REMAINING duration of not-yet-complete critical activities
 CRASH_COST_PER_DAY = 5000   # $ per day of schedule recovered; flat, no learning curve modeled
 
@@ -46,9 +47,10 @@ CRASH_COST_PER_DAY = 5000   # $ per day of schedule recovered; flat, no learning
 # doesn't actually require every pre-commissioning check signed off first,
 # only the checks for the specific loop under test. No predecessor is
 # deleted from the activities that gate this pair (M2, E3 still gate CM1
-# exactly as before); only the CM1->CM2 link itself is re-timed so CM2
-# starts from the same upstream gate as CM1 instead of waiting on CM1's
-# finish.
+# exactly as before). The CM1->CM2 link moves: CM2 starts from the same
+# upstream gate as CM1 instead of waiting on CM1's finish, and whatever
+# followed CM2 now waits for CM1 as well, so the checks still have to be
+# complete before performance testing.
 FAST_TRACK_PAIRS = [("CM1", "CM2")]      # (upstream, downstream): downstream now starts when upstream starts
 FAST_TRACK_COORDINATION_COST = 3000      # $ flat: added QA/inspection overhead for running the pair concurrently
 FAST_TRACK_RISK_UPLIFT_PCT = 0.25        # exposure uplift applied to the compression-sensitive risks below
@@ -69,20 +71,45 @@ class ScenarioResult:
     rationale: str          # one sentence, printed alongside the fit score
 
 
-def _current_cpm(activities: pd.DataFrame, project_start: str) -> cpm_engine.CpmResult:
-    return cpm_engine.run_cpm(
-        activities, duration_col="current_duration_days", start_date=pd.Timestamp(project_start)
-    )
+_DATA_DATE = "__STATUS_DATE__"  # id of the helper row below; never reaches an output
+
+
+def _current_cpm(activities: pd.DataFrame, project_start: str, status_date: str) -> cpm_engine.CpmResult:
+    """Current-duration CPM with no unstarted activity before the status date.
+
+    The vendored engine has no data date: it schedules on logic alone, so an
+    activity freed from its predecessor could be placed before today. This adds
+    one completed activity running from the project start to the status date,
+    makes everything not yet started wait for it, and takes it out of the
+    result again. Activities already in progress keep their calculated dates.
+    """
+    start = pd.Timestamp(project_start)
+    not_started = ~(activities["percent_complete"] > 0)
+    elapsed = (pd.Timestamp(status_date) - start).days
+    if elapsed <= 0 or not not_started.any():
+        return cpm_engine.run_cpm(activities, duration_col="current_duration_days", start_date=start)
+
+    network = activities[["activity_id", "predecessors", "current_duration_days"]].copy()
+    network["predecessors"] = [
+        [*preds, _DATA_DATE] if waits else preds for preds, waits in zip(network["predecessors"], not_started)
+    ]
+    network = pd.concat([network, pd.DataFrame([{
+        "activity_id": _DATA_DATE, "predecessors": [], "current_duration_days": elapsed,
+    }])], ignore_index=True)
+    result = cpm_engine.run_cpm(network, duration_col="current_duration_days", start_date=start)
+    schedule = result.schedule[result.schedule["activity_id"] != _DATA_DATE].reset_index(drop=True)
+    return cpm_engine.CpmResult(schedule=schedule, project_finish=result.project_finish)
 
 
 def do_nothing(
     activities: pd.DataFrame,
     baseline_result: cpm_engine.CpmResult,
     project_start: str,
+    status_date: str,
     portfolio_exposure: float,
 ) -> ScenarioResult:
     """Accept the delay and re-baseline: no schedule change, the comparison point."""
-    current = _current_cpm(activities, project_start)
+    current = _current_cpm(activities, project_start, status_date)
     comparison = sched.compare_schedules(activities, baseline_result, current)
     slip = (current.project_finish - baseline_result.project_finish).days
 
@@ -98,7 +125,7 @@ def do_nothing(
         risk_exposure=portfolio_exposure,
         rationale=(
             f"No schedule change: forecast finish stays {current.project_finish.date()}, "
-            f"{slip} days late against baseline, at zero incremental cost and no added risk. "
+            f"{slip} days late against baseline, with nothing spent on recovery and no added risk. "
             f"This is the option the other two get measured against, not a lever."
         ),
     )
@@ -108,6 +135,7 @@ def add_resources(
     activities: pd.DataFrame,
     baseline_result: cpm_engine.CpmResult,
     project_start: str,
+    status_date: str,
     current_before_finish: pd.Timestamp,
     portfolio_exposure: float,
     current_before_comparison: pd.DataFrame,
@@ -135,7 +163,7 @@ def add_resources(
             crashed.at[i, "current_duration_days"] = new_duration
             total_days_cut += applied_cut
 
-    current = _current_cpm(crashed, project_start)
+    current = _current_cpm(crashed, project_start, status_date)
     comparison = sched.compare_schedules(crashed, baseline_result, current)
     slip = (current.project_finish - baseline_result.project_finish).days
     days_recovered = (current_before_finish - current.project_finish).days
@@ -154,9 +182,7 @@ def add_resources(
         rationale=(
             f"Buys back {days_recovered} days by paying for extra crew/shift capacity on the "
             f"still-open critical activities, a stated {CRASH_PCT:.0%} cut to their remaining "
-            f"duration at ${CRASH_COST_PER_DAY:,}/day saved, ${cost:,.0f} total. The most "
-            f"expensive of the three options, and not the lever actually used in the real "
-            f"recovery this tool is modeled on."
+            f"duration at ${CRASH_COST_PER_DAY:,}/day saved, ${cost:,.0f} total."
         ),
     )
 
@@ -165,12 +191,13 @@ def fast_track(
     activities: pd.DataFrame,
     baseline_result: cpm_engine.CpmResult,
     project_start: str,
+    status_date: str,
     current_before_finish: pd.Timestamp,
     risk_snapshots: pd.DataFrame,
     portfolio_exposure: float,
 ) -> ScenarioResult:
     """Re-sequence a chosen sequential pair to run in parallel. No predecessor is deleted from
-    the activities gating the pair, only the pair's own internal ordering is re-timed."""
+    the activities gating the pair, and whatever follows the pair waits for both of them."""
     resequenced = activities.copy()
     original_pred_map = dict(zip(resequenced["activity_id"], resequenced["predecessors"]))
     pred_map = dict(original_pred_map)
@@ -184,15 +211,22 @@ def fast_track(
         upstream_preds = list(original_pred_map[upstream])
         others = [p for p in original_pred_map[downstream] if p != upstream and p not in upstream_preds]
         pred_map[downstream] = upstream_preds + others
+    # With the pair in parallel, the downstream's finish no longer implies the
+    # upstream is done, so the downstream's followers have to wait for both.
+    for upstream, downstream in FAST_TRACK_PAIRS:
+        for aid, preds in original_pred_map.items():
+            if downstream in preds and upstream not in pred_map[aid]:
+                pred_map[aid] = [*pred_map[aid], upstream]
     resequenced["predecessors"] = resequenced["activity_id"].map(pred_map)
 
-    current = _current_cpm(resequenced, project_start)
+    current = _current_cpm(resequenced, project_start, status_date)
     comparison = sched.compare_schedules(resequenced, baseline_result, current)
     slip = (current.project_finish - baseline_result.project_finish).days
     days_recovered = (current_before_finish - current.project_finish).days
 
     latest_date = risk_snapshots["snapshot_date"].max()
-    latest = risk_snapshots[risk_snapshots["snapshot_date"] == latest_date]
+    # Same open-risk rule as the exposure total: a closed risk can't be made worse.
+    latest = risk_snapshots[(risk_snapshots["snapshot_date"] == latest_date) & risk_metrics._is_open(risk_snapshots)]
     sensitive_exposure = latest.loc[latest["risk_id"].isin(FAST_TRACK_SENSITIVE_RISK_IDS), "exposure"].sum()
     uplifted_exposure = portfolio_exposure + sensitive_exposure * FAST_TRACK_RISK_UPLIFT_PCT
 
@@ -210,8 +244,8 @@ def fast_track(
         risk_exposure=uplifted_exposure,
         rationale=(
             f"Recovers {days_recovered} days by running {pairs_desc} in parallel instead of "
-            f"back-to-back, for a stated ${FAST_TRACK_COORDINATION_COST:,} coordination cost, "
-            f"far cheaper than crashing, but raises exposure on the two risks that already flag "
+            f"back-to-back from {status_date}, for a stated ${FAST_TRACK_COORDINATION_COST:,} "
+            f"coordination cost, but raises exposure on the risks that already flag "
             f"a compressed commissioning window ({risk_desc}) by a stated "
             f"{FAST_TRACK_RISK_UPLIFT_PCT:.0%}."
         ),

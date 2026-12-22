@@ -4,6 +4,51 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version numbers
 follow [Semantic Versioning](https://semver.org/).
 
+## [1.3.0] - 2026-12-22
+
+The recovery figures, the scores and the ranking changed. Re-sequencing still comes first on the
+sample, with a smaller recovery.
+
+| | 1.2.6 | 1.3.0 |
+|---|---|---|
+| Re-sequence: finish, days recovered | 2026-08-18, 15 | 2026-08-26, 7 |
+| Fit score: re-sequence | 56.5 | 51.0 |
+| Fit score: add resources | 43.3 | 43.3 |
+| Fit score: accept the delay | 45.0 | 15.0 |
+| Open risk exposure | 38 | 30 |
+
+### Fixed
+
+- Work not yet started could be scheduled before the status date. Fast-tracking placed Functional
+  Testing on 2026-07-24 in a report dated 1 August, which more than doubled the days recovered. All
+  three options now schedule unstarted work from the status date.
+- Fast-tracking left the upstream half of the pair with no successor, so performance testing could
+  start before the checks were finished. The sample hid this because both halves take 15 days. With
+  35-day checks the tool claimed 25 days recovered instead of 15. What follows the pair now waits for
+  both.
+- Finishing late was free, so accepting the delay always kept full marks on cost. With the corrected
+  dates and risk data the tool would have advised accepting a 30-day delay. A late day now costs $2,400 (0.1% of the
+  original budget, an assumption), each option's remaining late days count in its total, and the cost
+  component measures that total against the cheapest option.
+- The risk uplift for fast-tracking no longer applies to a closed risk.
+- The README said the 0.90 SPI floor was a common earned value threshold. It is this repo's own.
+
+### Changed
+
+- The report shows which option comes first at other costs for a late day: accepting the delay up to
+  about $100, re-sequencing from $150 to $13,150, adding resources above that.
+- `do_nothing`, `add_resources` and `fast_track` take a `status_date`, and `rank_scenarios` a
+  `late_day_cost`.
+- Sample risk data matches project-controls-reporting-engine 1.3.0: R01, R02 and R05 are closed, and
+  R06 covers commissioning as well as installation.
+- `engines/risk/metrics.py` is updated to risk-trend-tracker 1.3.0, which stops counting closed risks.
+- The README lists one data center practice model, since the second is now archived.
+
+### Removed
+
+- The README's line comparing re-sequencing with crashing in the real recovery, and the matching text
+  in the report. The parallel-working method stays.
+
 ## [1.2.6] - 2026-12-10
 
 Wording and CI release. No number, score or ranking changed.

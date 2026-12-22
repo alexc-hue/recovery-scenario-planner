@@ -24,6 +24,7 @@ from __future__ import annotations
 import os
 
 import matplotlib.pyplot as plt
+import matplotlib.ticker as mticker
 import pandas as pd
 
 from engines import chart_style
@@ -47,6 +48,11 @@ ASSETS_DIR = os.path.join(os.path.dirname(__file__), "assets")
 BAC = 2_400_000
 PROJECT_START = "2026-01-05"
 STATUS_DATE = "2026-08-01"
+# What one day of finishing late costs: delay damages, site overheads, or both.
+# 0.1% of the original budget is an assumption for the sample. Use your
+# contract's own rate. The report also shows which option comes first at other
+# values, up to ten times this one.
+LATE_DAY_COST = 0.001 * BAC
 
 # Chart generation is best-effort, but only for genuinely environmental
 # failure modes: an unwritable assets dir (OSError) or a matplotlib backend/
@@ -78,19 +84,19 @@ def build_scenarios(activities, snapshots, portfolio_exposure):
 
     do_nothing = interventions.do_nothing(
         activities=activities, baseline_result=baseline_result, project_start=PROJECT_START,
-        portfolio_exposure=portfolio_exposure,
+        status_date=STATUS_DATE, portfolio_exposure=portfolio_exposure,
     )
     # Keyword args on purpose: add_resources and fast_track both end with
     # portfolio_exposure and a schedule or risk dataframe, in opposite order.
     add_resources = interventions.add_resources(
         activities=activities, baseline_result=baseline_result, project_start=PROJECT_START,
-        current_before_finish=do_nothing.forecast_finish, portfolio_exposure=portfolio_exposure,
-        current_before_comparison=do_nothing.comparison,
+        status_date=STATUS_DATE, current_before_finish=do_nothing.forecast_finish,
+        portfolio_exposure=portfolio_exposure, current_before_comparison=do_nothing.comparison,
     )
     fast_track = interventions.fast_track(
         activities=activities, baseline_result=baseline_result, project_start=PROJECT_START,
-        current_before_finish=do_nothing.forecast_finish, risk_snapshots=snapshots,
-        portfolio_exposure=portfolio_exposure,
+        status_date=STATUS_DATE, current_before_finish=do_nothing.forecast_finish,
+        risk_snapshots=snapshots, portfolio_exposure=portfolio_exposure,
     )
 
     return baseline_result, [do_nothing, add_resources, fast_track]
@@ -108,8 +114,9 @@ def print_comparison(baseline_result, scenarios, summary) -> None:
         f"EAC (original scope) {money(summary['eac'])}  VAC {money(summary['vac'])}"
     )
     print()
-    print(f"{'Option':42}{'Finish':13}{'Days recov.':13}{'Cost impact':14}{'Revised EAC':14}{'Risk exposure':>13}")
-    print("-" * 108)
+    print(f"{'Option':42}{'Finish':13}{'Days recov.':13}{'Cost impact':14}{'Revised EAC':14}"
+          f"{'With late days':16}{'Risk exposure':>13}")
+    print("-" * 124)
     for s in scenarios:
         revised_eac = summary["eac"] + s.cost_impact
         print(
@@ -117,13 +124,15 @@ def print_comparison(baseline_result, scenarios, summary) -> None:
             f"{s.days_recovered:>+5d}        "
             f"{money(s.cost_impact):>10}    "
             f"{money(revised_eac):>10}    "
+            f"{money(recommend.total_cost(s, LATE_DAY_COST)):>12}    "
             f"{s.risk_exposure:>9.1f}"
         )
+    print(f"With late days = cost impact plus {money(LATE_DAY_COST)} for each day after the baseline finish.")
     print()
 
 
 def chart_comparison(scenarios) -> str | None:
-    """Generate a simple before/after bar chart: forecast finish slip and revised EAC per option."""
+    """Generate a simple before/after bar chart: forecast finish slip and cost per option."""
     try:
         labels = [s.label for s in scenarios]
         slips = [s.slip_days for s in scenarios]
@@ -149,8 +158,13 @@ def chart_comparison(scenarios) -> str | None:
         ax.grid(color=chart_style.GRID, linewidth=0.6, axis="x")
 
         ax = axes[1]
+        late = [max(0, s.slip_days) * LATE_DAY_COST for s in scenarios]
         ax.barh(labels, costs, color=colors)
-        ax.set_title("Incremental cost of the intervention ($)")
+        ax.barh(labels, late, left=costs, color=colors, alpha=0.35)
+        ax.set_title(f"Cost of the option (solid) and of its late days at {money(LATE_DAY_COST)} each (faded)",
+                     fontsize=10)
+        ax.set_yticklabels([])
+        ax.xaxis.set_major_formatter(mticker.FuncFormatter(lambda x, _: f"${x / 1000:.0f}k"))
         ax.grid(color=chart_style.GRID, linewidth=0.6, axis="x")
 
         chart_style.apply_chrome(fig, axes)
@@ -175,10 +189,14 @@ def main() -> None:
     print_comparison(baseline_result, scenarios, summary)
 
     do_nothing = next(s for s in scenarios if s.name == "do_nothing")
-    ranked = recommend.rank_scenarios(
-        scenarios, do_nothing.slip_days, summary["spi"], summary["cpi"], portfolio_exposure
+    status = (do_nothing.slip_days, summary["spi"], summary["cpi"], portfolio_exposure)
+    ranked = recommend.rank_scenarios(scenarios, *status, LATE_DAY_COST)
+    recommend.print_recommendation(ranked, summary["spi"], summary["cpi"], do_nothing.slip_days,
+                                   portfolio_exposure, LATE_DAY_COST)
+    print()
+    recommend.print_late_day_bands(
+        recommend.ranking_by_late_day_cost(scenarios, *status, up_to=round(10 * LATE_DAY_COST))
     )
-    recommend.print_recommendation(ranked, summary["spi"], summary["cpi"], do_nothing.slip_days, portfolio_exposure)
 
     chart_path = chart_comparison(scenarios)
     if chart_path:

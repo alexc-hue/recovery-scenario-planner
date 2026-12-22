@@ -16,8 +16,8 @@
     "engines/risk/metrics.py": {
       "source_repo": "alexc-hue/risk-trend-tracker",
       "source_path": "src/metrics.py",
-      "source_commit": "7c8be3ec25d04b2aa4569fadfb4e7a1282bb2762",
-      "fingerprint": "4a46681abac04dc0bea343a65e5787dd14767b13cabbc57a13a32ac23fa821f9"
+      "source_commit": "a76c757ac379c8a56267eff3358199bd7e8c3958",
+      "fingerprint": "5e2f35c52efb992dd69a928df32e75e170db8cb4288f6032d66ee805d0491873"
     },
     "engines/schedule/cpm.py": {
       "source_repo": "alexc-hue/schedule-health-analyzer",

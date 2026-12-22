@@ -11,6 +11,9 @@ from typing import NamedTuple
 import pandas as pd
 
 TREND_THRESHOLD = 2  # exposure delta at or beyond this counts as worsening/improving, not stable
+MIN_SHARED_RISKS = 3  # fewer open risks than this in both the first and last snapshots is too few to score a trend
+CLOSED_STATUSES = {"closed", "resolved"}
+ASSESSED_VERDICTS = ("Effective", "Ineffective", "Held Steady")
 
 
 def load_snapshots(path: str) -> pd.DataFrame:
@@ -19,18 +22,29 @@ def load_snapshots(path: str) -> pd.DataFrame:
     return df.sort_values(["risk_id", "snapshot_date"]).reset_index(drop=True)
 
 
+def _is_open(snapshots: pd.DataFrame) -> pd.Series:
+    """True for each row whose status isn't Closed or Resolved.
+
+    A register that keeps its closed risks repeats their last score on every
+    later row. That score is history, not exposure, so a closed row is treated
+    the same as a risk taken off the register. With no status column every row
+    counts as open.
+    """
+    if "status" not in snapshots.columns:
+        return pd.Series(True, index=snapshots.index)
+    return ~snapshots["status"].map(lambda s: str(s).strip().lower() in CLOSED_STATUSES).astype(bool)
+
+
 def portfolio_exposure_trend(snapshots: pd.DataFrame) -> pd.DataFrame:
-    """Total exposure across all risks present at each snapshot date."""
+    """Total exposure across the risks open at each snapshot date."""
     return (
-        snapshots.groupby("snapshot_date")["exposure"]
+        snapshots["exposure"].where(_is_open(snapshots), 0)
+        .groupby(snapshots["snapshot_date"])
         .sum()
         .reset_index()
         .rename(columns={"exposure": "total_exposure"})
         .sort_values("snapshot_date")
     )
-
-
-CLOSED_STATUSES = {"closed", "resolved"}
 
 
 def _delta_trend(delta: float) -> str:
@@ -88,7 +102,13 @@ def per_risk_trajectory(snapshots: pd.DataFrame, latest_snapshot: pd.Timestamp) 
 
 
 def mitigation_effectiveness(snapshots: pd.DataFrame) -> pd.DataFrame:
-    """For risks with a mitigation due date, compare avg exposure before vs after it."""
+    """For risks with a mitigation due date, compare avg exposure before vs after it.
+
+    Only snapshots where the risk is open count. A risk closed before it was
+    scored again after its due date gets the verdict "Closed": closing it may
+    mean the mitigation worked or that the risk simply passed, and the scores
+    can't say which.
+    """
     by_risk = snapshots.groupby("risk_id", sort=True)
     # Use the most recently recorded due date, not the earliest: a later
     # reschedule of the mitigation deadline should not be silently ignored.
@@ -96,11 +116,15 @@ def mitigation_effectiveness(snapshots: pd.DataFrame) -> pd.DataFrame:
     due = by_risk["mitigation_due_date"].last().dropna()
     descriptions = snapshots.drop_duplicates("risk_id", keep="first").set_index("risk_id")["description"]
 
-    row_due = snapshots["risk_id"].map(due)
-    before = snapshots[snapshots["snapshot_date"] < row_due].groupby("risk_id")["exposure"].mean()
+    is_open = _is_open(snapshots)
+    last_rows = snapshots.sort_values("snapshot_date", kind="stable").drop_duplicates("risk_id", keep="last")
+    closed_ids = set(last_rows.loc[~is_open[last_rows.index], "risk_id"])
+    # Not .map(due): that raises TypeError when no risk has a due date.
+    row_due = pd.Series(due.reindex(snapshots["risk_id"]).to_numpy(), index=snapshots.index)
+    before = snapshots[is_open & (snapshots["snapshot_date"] < row_due)].groupby("risk_id")["exposure"].mean()
     # Strictly after: a snapshot dated exactly on the due date has zero
     # elapsed observation time and shouldn't count as post-mitigation.
-    after = snapshots[snapshots["snapshot_date"] > row_due].groupby("risk_id")["exposure"].mean()
+    after = snapshots[is_open & (snapshots["snapshot_date"] > row_due)].groupby("risk_id")["exposure"].mean()
 
     rows = []
     for risk_id, due_date in due.items():
@@ -109,7 +133,7 @@ def mitigation_effectiveness(snapshots: pd.DataFrame) -> pd.DataFrame:
         # "Too early" means no snapshots on one side of the due date at all,
         # not an average that happens to be missing.
         if risk_id not in before.index or risk_id not in after.index:
-            verdict = "Too early to assess"
+            verdict = "Closed" if risk_id in closed_ids else "Too early to assess"
         elif avg_after < avg_before:
             verdict = "Effective"
         elif avg_after > avg_before:
@@ -124,7 +148,8 @@ def mitigation_effectiveness(snapshots: pd.DataFrame) -> pd.DataFrame:
             "avg_exposure_after": avg_after,
             "verdict": verdict,
         })
-    return pd.DataFrame(rows)
+    return pd.DataFrame(rows, columns=["risk_id", "description", "mitigation_due_date", "avg_exposure_before",
+                                       "avg_exposure_after", "verdict"])
 
 
 class _CohortExposure(NamedTuple):
@@ -143,21 +168,23 @@ class _CohortExposure(NamedTuple):
 
 
 def _shared_cohort_exposure(snapshots: pd.DataFrame) -> _CohortExposure:
-    """Total exposure at the first and last snapshot dates: both the raw
-    (all risks present at that date) and the churn-controlled (risks present
-    at BOTH dates) versions, plus the percent change for each.
+    """Total open exposure at the first and last snapshot dates: both the raw
+    (all risks open at that date) and the churn-controlled (risks open at
+    BOTH dates) versions, plus the percent change for each.
 
     Isolates the churn-control logic used by risk_trajectory_score: the raw
     portfolio totals move whenever risks are added to or dropped from the
     register, which isn't the same thing as existing risks getting better or
-    worse. Scoring the trend only over risks present at BOTH the earliest
+    worse. Scoring the trend only over risks open at BOTH the earliest
     and latest snapshot dates means register growth/shrinkage can't
-    masquerade as a real trajectory change.
+    masquerade as a real trajectory change. Closing a risk counts as it
+    leaving the register, so it moves the raw total but not the trend.
     """
     first_date = snapshots["snapshot_date"].min()
     last_date = snapshots["snapshot_date"].max()
-    first_snap = snapshots[snapshots["snapshot_date"] == first_date]
-    last_snap = snapshots[snapshots["snapshot_date"] == last_date]
+    is_open = _is_open(snapshots)
+    first_snap = snapshots[is_open & (snapshots["snapshot_date"] == first_date)]
+    last_snap = snapshots[is_open & (snapshots["snapshot_date"] == last_date)]
 
     first_total = first_snap["exposure"].sum()
     last_total = last_snap["exposure"].sum()
@@ -179,18 +206,20 @@ def risk_trajectory_score(effectiveness: pd.DataFrame, snapshots: pd.DataFrame) 
     """Score the register's direction from 0 to 100, in two halves of 50.
 
     Exposure trend: 50, less 1.5 points for each percent that exposure on the
-    risks present in both the first and last snapshots has risen (floor 0; flat
-    or falling exposure keeps all 50). Mitigation effectiveness: 50 times the
-    share of assessable mitigations judged Effective, or a neutral 25 when none
-    can be assessed.
+    risks open in both the first and last snapshots has risen (floor 0; flat
+    or falling exposure keeps all 50), or a neutral 25 when fewer than
+    MIN_SHARED_RISKS risks are open in both. Mitigation effectiveness: 50 times
+    the share of assessable mitigations judged Effective, or a neutral 25 when
+    none can be assessed.
 
-    The equal split, the 1.5 multiplier and the neutral 25 are the author's
-    assumptions, not a published standard.
+    The equal split, the 1.5 multiplier, the neutral 25 and the minimum of
+    three shared risks are the author's assumptions, not a published standard.
     """
     cohort = _shared_cohort_exposure(snapshots)
-    trend_score = max(0.0, 50.0 - max(0.0, cohort.shared_pct_change) * 1.5)
+    trend_assessable = len(cohort.shared_ids) >= MIN_SHARED_RISKS
+    trend_score = max(0.0, 50.0 - max(0.0, cohort.shared_pct_change) * 1.5) if trend_assessable else 25.0
 
-    assessable = effectiveness[effectiveness["verdict"] != "Too early to assess"]
+    assessable = effectiveness[effectiveness["verdict"].isin(ASSESSED_VERDICTS)]
     effective_count = (assessable["verdict"] == "Effective").sum()
     mitigation_score = (
         50.0 * effective_count / len(assessable) if len(assessable) else 25.0  # neutral if none assessable
@@ -205,6 +234,7 @@ def risk_trajectory_score(effectiveness: pd.DataFrame, snapshots: pd.DataFrame) 
         "shared_first_exposure": cohort.shared_first_total,
         "shared_last_exposure": cohort.shared_last_total,
         "shared_exposure_pct_change": round(cohort.shared_pct_change, 1),
+        "trend_assessable": trend_assessable,
         "trend_score": round(trend_score, 1),
         "mitigation_score": round(mitigation_score, 1),
         "total_score": round(max(0.0, min(100.0, total)), 1),
