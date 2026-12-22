@@ -16,7 +16,10 @@ EROSION_THRESHOLD_DAYS = 10  # float lost at or beyond this counts as "eroded"
 
 
 def load_activities(path: str) -> pd.DataFrame:
-    df = pd.read_csv(path)
+    # IDs are text, even when they look like numbers: read as numbers, a list of
+    # single predecessors comes back as "10.0" and matches no activity.
+    df = pd.read_csv(path, dtype={"activity_id": str, "predecessors": str})
+    df["activity_id"] = df["activity_id"].str.strip()
     df["predecessors"] = df["predecessors"].fillna("").apply(
         lambda s: [p.strip() for p in str(s).split(";") if p.strip()]
     )

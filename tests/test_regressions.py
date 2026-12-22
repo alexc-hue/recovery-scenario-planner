@@ -1,10 +1,12 @@
-"""Regression tests for bugs fixed in commits 1ac999c and 9ea7476.
+"""Regression tests for bugs fixed in commits 1ac999c and 9ea7476, and in 1.3.1.
 
 Each test was confirmed to fail with its fix temporarily reverted before
 being committed.
 """
 
 from __future__ import annotations
+
+import shutil
 
 import pandas as pd
 import pytest
@@ -105,3 +107,26 @@ def test_a_fourth_scenario_fails_loudly_instead_of_reusing_a_color(monkeypatch, 
     scenarios = [_scenario(n) for n in ("a", "b", "c", "d")]
     with pytest.raises(AssertionError, match="only 3 palette colors"):
         planner.chart_comparison(scenarios)
+
+
+# --- 1.3.1 -------------------------------------------------------------------
+
+def test_numeric_activity_ids_give_the_same_answer(monkeypatch, tmp_path):
+    """The same programme with IDs 10, 20, 30 used to stop with "Unknown
+    predecessor id". Fast-track pairs name those IDs as text."""
+    def finishes():
+        activities, _, snapshots, exposure = planner.load_programme_status()
+        _, scenarios = planner.build_scenarios(activities, snapshots, exposure)
+        return [(s.name, s.forecast_finish, s.cost_impact) for s in scenarios]
+
+    expected = finishes()
+    shutil.copytree(planner.DATA_DIR, tmp_path / "data")
+    path = tmp_path / "data" / "activities.csv"
+    rows = pd.read_csv(path, dtype=str, keep_default_na=False)
+    number = {aid: str(10 * (i + 1)) for i, aid in enumerate(rows["activity_id"])}
+    rows["activity_id"] = rows["activity_id"].map(number)
+    rows["predecessors"] = [";".join(number[p] for p in preds.split(";") if p) for preds in rows["predecessors"]]
+    rows.to_csv(path, index=False)
+    monkeypatch.setattr(planner, "DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setattr(interventions, "FAST_TRACK_PAIRS", [(number["CM1"], number["CM2"])])
+    assert finishes() == expected

@@ -4,6 +4,15 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version numbers
 follow [Semantic Versioning](https://semver.org/).
 
+## [1.3.1] - 2026-12-23
+
+No figure, score or ranking changed.
+
+### Fixed
+
+- `engines/schedule/metrics.py` is updated to schedule-health-analyzer 1.3.0, so activity IDs can be
+  plain numbers. They stopped the run with "Unknown predecessor id".
+
 ## [1.3.0] - 2026-12-22
 
 The recovery figures, the scores and the ranking changed. Re-sequencing still comes first on the

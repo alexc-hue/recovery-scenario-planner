@@ -28,8 +28,8 @@
     "engines/schedule/metrics.py": {
       "source_repo": "alexc-hue/schedule-health-analyzer",
       "source_path": "src/metrics.py",
-      "source_commit": "e95d95e08465c608960cb405c295da15fcca100f",
-      "fingerprint": "c7e2314ab0e2f1d796631183cbae2af32579e2eff2defcbf98900ea975adf69d",
+      "source_commit": "4392bf87a831490b874cc63e504b153f0e193558",
+      "fingerprint": "f6939dc4e4c057d2ec27f8b61f81a2bcf964be88241f9b5eb685f9939e00ccf0",
       "rewrites": [
         [
           "from src import cpm",
